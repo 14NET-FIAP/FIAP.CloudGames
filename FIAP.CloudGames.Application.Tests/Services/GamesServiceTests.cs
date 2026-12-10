@@ -1,6 +1,8 @@
 using FIAP.CloudGames.Application.DTOs.Games;
 using FIAP.CloudGames.Application.Services;
 using FIAP.CloudGames.Application.Tests.Fakes;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace FIAP.CloudGames.Application.Tests.Services;
 
@@ -13,7 +15,7 @@ public class GamesServiceTests
 
     public GamesServiceTests()
     {
-        _service = new GamesService(_gameRepository, new FakePromotionRepository());
+        _service = new GamesService(_gameRepository, new FakePromotionRepository(), NullLogger<GamesService>.Instance);
     }
 
     [Fact]

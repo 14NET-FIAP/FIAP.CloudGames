@@ -47,4 +47,14 @@ public sealed class FakePromotionRepository : IPromotionRepository
     public void UpdateAsync(Promotion updatedPromotion) => throw new NotSupportedException();
 
     public bool VerifyIfExist(Guid id) => throw new NotSupportedException();
+
+    public Promotion? GetPromotionById(Guid id)
+    {
+        throw new NotSupportedException();
+    }
+
+    public void UpdatePromotion(Promotion promotion)
+    {
+        throw new NotSupportedException();
+    }
 }

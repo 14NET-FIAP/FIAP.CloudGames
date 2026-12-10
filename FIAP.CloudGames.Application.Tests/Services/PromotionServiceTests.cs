@@ -2,6 +2,8 @@ using FIAP.CloudGames.Application.DTOs.Promotion;
 using FIAP.CloudGames.Application.Services;
 using FIAP.CloudGames.Application.Tests.Fakes;
 using FIAP.CloudGames.Domain.ReadModels;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace FIAP.CloudGames.Application.Tests.Services;
 
@@ -12,7 +14,7 @@ public class PromotionServiceTests
 
     public PromotionServiceTests()
     {
-        _service = new PromotionService(_promotionRepository);
+        _service = new PromotionService(_promotionRepository, new FakeGameRepository(), NullLogger<PromotionService>.Instance);
     }
 
     [Fact]

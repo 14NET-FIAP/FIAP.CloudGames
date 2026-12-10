@@ -1,6 +1,7 @@
 using FIAP.CloudGames.Domain.Entities;
 using FIAP.CloudGames.Domain.ReadModels;
 using FIAP.CloudGames.Domain.Repositories;
+using Microsoft.EntityFrameworkCore;
 
 namespace FIAP.CloudGames.Application.Tests.Fakes;
 
@@ -20,6 +21,11 @@ public sealed class FakeGameRepository : IGameRepository
     {
         ThrowIfConfigured();
         CreatedGame = game;
+    }
+
+    public void UpdateGame(Game game)
+    {
+        UpdateGame(game.Id, game.Title, game.Description, game.Price, game.ReleaseDate);
     }
 
     public void UpdateGame(Guid id, string? title, string? description, decimal? price, DateTime? releaseDate)

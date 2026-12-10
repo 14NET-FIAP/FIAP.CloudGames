@@ -190,7 +190,7 @@ public class LibraryServiceTests
     {
         User user = CreateActiveUser();
         Game game = CreateActiveGame(price: 100m);
-        game.IsActive = false;
+        game.Deactivate();
 
         var result = await _service.AddGameToLibraryAsync(user.Id, new AddGameToLibraryDto(game.Id));
 
