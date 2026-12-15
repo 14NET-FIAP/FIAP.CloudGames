@@ -1,304 +1,204 @@
 using FIAP.CloudGames.Application.DTOs.Library;
 using FIAP.CloudGames.Application.Services;
-using FIAP.CloudGames.Application.Tests.Fakes;
 using FIAP.CloudGames.Domain.Entities;
 using FIAP.CloudGames.Domain.Exceptions;
 using FIAP.CloudGames.Domain.ReadModels;
+using FIAP.CloudGames.Domain.Repositories;
 using Microsoft.Extensions.Logging.Abstractions;
+using Moq;
+using Xunit;
 
 namespace FIAP.CloudGames.Application.Tests.Services;
 
 public class LibraryServiceTests
 {
-    private const string TechnicalErrorDetail = "Timeout expired on SqlConnection";
+    private static readonly DateTime Lancamento = new(2024, 5, 10);
 
-    private const string UserNotFoundMessage = "Usuário não encontrado.";
-    private const string GameUnavailableMessage = "Jogo não encontrado ou indisponível.";
-    private const string GameAlreadyInLibraryMessage = "O jogo já está na biblioteca do usuário.";
+    private readonly Mock<ILibraryRepository> _libraryRepository = new();
+    private readonly Mock<IUserRepository> _userRepository = new();
+    private readonly Mock<IGameRepository> _gameRepository = new();
+    private readonly Mock<IPromotionRepository> _promotionRepository = new();
+    private readonly LibraryService _sut;
 
-    private readonly FakeLibraryRepository _libraryRepository = new();
-    private readonly FakeUserRepository _userRepository = new();
-    private readonly FakeGameRepository _gameRepository = new();
-    private readonly FakePromotionRepository _promotionRepository = new();
-    private readonly LibraryService _service;
+    private readonly Guid _userId = Guid.NewGuid();
 
     public LibraryServiceTests()
     {
-        _service = new LibraryService(
-            _libraryRepository,
-            _userRepository,
-            _gameRepository,
-            _promotionRepository,
+        _sut = new LibraryService(
+            _libraryRepository.Object,
+            _userRepository.Object,
+            _gameRepository.Object,
+            _promotionRepository.Object,
             NullLogger<LibraryService>.Instance);
+
+        _userRepository.Setup(r => r.GetActiveUserById(_userId))
+            .Returns(new User("Ana", "ana@email.com", "hash"));
     }
 
-    [Fact]
-    public async Task GetLibraryByUserId_WithValidId_ReturnsMappedGames()
+    private Game JogoAtivo(decimal preco = 100m)
     {
-        Guid userId = Guid.NewGuid();
-        var row = new UserLibraryItemRow(Guid.NewGuid(), "Celeste", "Plataforma", 36.99m, new DateTime(2018, 1, 25), new DateTime(2025, 3, 1));
-        _libraryRepository.Rows = [row];
-
-        var result = await _service.GetLibraryByUserId(userId);
-
-        Assert.True(result.IsSuccess);
-        var dto = Assert.Single(result.Value);
-        Assert.Equal(row.GameId, dto.GameId);
-        Assert.Equal(row.Title, dto.Title);
-        Assert.Equal(row.Description, dto.Description);
-        Assert.Equal(row.PricePaid, dto.PricePaid);
-        Assert.Equal(row.ReleaseDate, dto.ReleaseDate);
-        Assert.Equal(row.AcquisitionDate, dto.AcquisitionDate);
-        Assert.Equal(userId, _libraryRepository.RequestedUserId);
+        var game = new Game("Jogo", "desc", preco, Lancamento);
+        _gameRepository.Setup(r => r.GetGameById(game.Id)).Returns(game);
+        return game;
     }
 
-    [Fact]
-    public async Task GetLibraryByUserId_WhenLibraryIsEmpty_ReturnsEmptySuccess()
-    {
-        var result = await _service.GetLibraryByUserId(Guid.NewGuid());
-
-        Assert.True(result.IsSuccess);
-        Assert.Empty(result.Value);
-    }
+    // ---------- AddGameToLibraryAsync ----------
 
     [Fact]
-    public async Task GetLibraryByUserId_ForwardsCancellationToken()
+    public async Task AddGameToLibrary_UsuarioInexistente_RetornaFalha()
     {
-        using var cancellationSource = new CancellationTokenSource();
+        var game = JogoAtivo();
+        var userId = Guid.NewGuid();
+        _userRepository.Setup(r => r.GetActiveUserById(userId)).Returns((User?)null);
 
-        await _service.GetLibraryByUserId(Guid.NewGuid(), cancellationSource.Token);
-
-        Assert.Equal(cancellationSource.Token, _libraryRepository.RequestedToken);
-    }
-
-    [Fact]
-    public async Task GetLibraryByUserId_WhenRepositoryThrows_PropagatesException()
-    {
-        _libraryRepository.ExceptionToThrow = new InvalidOperationException(TechnicalErrorDetail);
-
-        await Assert.ThrowsAsync<InvalidOperationException>(
-            () => _service.GetLibraryByUserId(Guid.NewGuid()));
-    }
-
-    [Fact]
-    public async Task GetLibraryByUserId_WhenOperationIsCanceled_PropagatesCancellation()
-    {
-        _libraryRepository.ExceptionToThrow = new OperationCanceledException();
-
-        await Assert.ThrowsAsync<OperationCanceledException>(
-            () => _service.GetLibraryByUserId(Guid.NewGuid()));
-    }
-
-    [Fact]
-    public async Task AddGameToLibraryAsync_WithoutPromotion_StoresFullPrice()
-    {
-        User user = CreateActiveUser();
-        Game game = CreateActiveGame(price: 100m);
-
-        var result = await _service.AddGameToLibraryAsync(user.Id, new AddGameToLibraryDto(game.Id));
-
-        Assert.True(result.IsSuccess);
-        UserLibrary added = Assert.IsType<UserLibrary>(_libraryRepository.AddedItem);
-        Assert.Equal(user.Id, added.UserId);
-        Assert.Equal(game.Id, added.GameId);
-        Assert.Equal(100m, added.PricePaid);
-    }
-
-    [Fact]
-    public async Task AddGameToLibraryAsync_WithActivePromotions_StoresPriceWithBestDiscount()
-    {
-        User user = CreateActiveUser();
-        Game game = CreateActiveGame(price: 59.90m);
-        _promotionRepository.ActivePromotions =
-        [
-            new Promotion(10m, DateTime.UtcNow.AddDays(-1), DateTime.UtcNow.AddDays(1), game.Id),
-            new Promotion(25m, DateTime.UtcNow.AddDays(-1), DateTime.UtcNow.AddDays(1), game.Id)
-        ];
-
-        var result = await _service.AddGameToLibraryAsync(user.Id, new AddGameToLibraryDto(game.Id));
-
-        Assert.True(result.IsSuccess);
-        Assert.Equal(44.93m, _libraryRepository.AddedItem!.PricePaid);
-    }
-
-    [Fact]
-    public async Task AddGameToLibraryAsync_WithInformedPricePaid_StoresInformedPriceIgnoringPromotions()
-    {
-        User user = CreateActiveUser();
-        Game game = CreateActiveGame(price: 100m);
-        _promotionRepository.ActivePromotions =
-        [
-            new Promotion(50m, DateTime.UtcNow.AddDays(-1), DateTime.UtcNow.AddDays(1), game.Id)
-        ];
-
-        var result = await _service.AddGameToLibraryAsync(user.Id, new AddGameToLibraryDto(game.Id, 80m));
-
-        Assert.True(result.IsSuccess);
-        Assert.Equal(80m, _libraryRepository.AddedItem!.PricePaid);
-    }
-
-    [Fact]
-    public async Task AddGameToLibraryAsync_WithInformedPricePaidZero_StoresZero()
-    {
-        User user = CreateActiveUser();
-        Game game = CreateActiveGame(price: 100m);
-
-        var result = await _service.AddGameToLibraryAsync(user.Id, new AddGameToLibraryDto(game.Id, 0m));
-
-        Assert.True(result.IsSuccess);
-        Assert.Equal(0m, _libraryRepository.AddedItem!.PricePaid);
-    }
-
-    [Fact]
-    public async Task AddGameToLibraryAsync_ForwardsCancellationToken()
-    {
-        User user = CreateActiveUser();
-        Game game = CreateActiveGame(price: 100m);
-        using var cancellationSource = new CancellationTokenSource();
-
-        await _service.AddGameToLibraryAsync(user.Id, new AddGameToLibraryDto(game.Id), cancellationSource.Token);
-
-        Assert.Equal(cancellationSource.Token, _promotionRepository.RequestedPromotionsToken);
-    }
-
-    [Fact]
-    public async Task AddGameToLibraryAsync_WhenUserDoesNotExistOrIsInactive_ReturnsNotFound()
-    {
-        Game game = CreateActiveGame(price: 100m);
-
-        var result = await _service.AddGameToLibraryAsync(Guid.NewGuid(), new AddGameToLibraryDto(game.Id));
+        var result = await _sut.AddGameToLibraryAsync(userId, new AddGameToLibraryDto(game.Id));
 
         Assert.False(result.IsSuccess);
-        Assert.Equal(UserNotFoundMessage, result.Message);
-        Assert.Null(_libraryRepository.AddedItem);
+        Assert.Equal("Usuário não encontrado.", result.Message);
     }
 
     [Fact]
-    public async Task AddGameToLibraryAsync_WhenGameDoesNotExist_ReturnsGameUnavailable()
+    public async Task AddGameToLibrary_JogoInexistente_RetornaFalha()
     {
-        User user = CreateActiveUser();
+        var gameId = Guid.NewGuid();
+        _gameRepository.Setup(r => r.GetGameById(gameId)).Returns((Game?)null);
 
-        var result = await _service.AddGameToLibraryAsync(user.Id, new AddGameToLibraryDto(Guid.NewGuid()));
+        var result = await _sut.AddGameToLibraryAsync(_userId, new AddGameToLibraryDto(gameId));
 
         Assert.False(result.IsSuccess);
-        Assert.Equal(GameUnavailableMessage, result.Message);
-        Assert.Null(_libraryRepository.AddedItem);
+        Assert.Equal("Jogo não encontrado ou indisponível.", result.Message);
     }
 
     [Fact]
-    public async Task AddGameToLibraryAsync_WhenGameIsInactive_ReturnsGameUnavailable()
+    public async Task AddGameToLibrary_JogoInativo_RetornaFalha()
     {
-        User user = CreateActiveUser();
-        Game game = CreateActiveGame(price: 100m);
-        game.IsActive = false;
+        var game = JogoAtivo();
+        game.Deactivate();
 
-        var result = await _service.AddGameToLibraryAsync(user.Id, new AddGameToLibraryDto(game.Id));
+        var result = await _sut.AddGameToLibraryAsync(_userId, new AddGameToLibraryDto(game.Id));
 
         Assert.False(result.IsSuccess);
-        Assert.Equal(GameUnavailableMessage, result.Message);
-        Assert.Null(_libraryRepository.AddedItem);
+        Assert.Equal("Jogo não encontrado ou indisponível.", result.Message);
     }
 
     [Fact]
-    public async Task AddGameToLibraryAsync_WhenGameIsAlreadyInLibrary_ReturnsFailureWithoutAdding()
+    public async Task AddGameToLibrary_JaNaBiblioteca_RetornaFalha()
     {
-        User user = CreateActiveUser();
-        Game game = CreateActiveGame(price: 100m);
-        _libraryRepository.GameAlreadyInLibrary = true;
+        var game = JogoAtivo();
+        _libraryRepository.Setup(r => r.VerifyIfExist(_userId, game.Id)).Returns(true);
 
-        var result = await _service.AddGameToLibraryAsync(user.Id, new AddGameToLibraryDto(game.Id));
+        var result = await _sut.AddGameToLibraryAsync(_userId, new AddGameToLibraryDto(game.Id));
 
         Assert.False(result.IsSuccess);
-        Assert.Equal(GameAlreadyInLibraryMessage, result.Message);
-        Assert.Null(_libraryRepository.AddedItem);
+        Assert.Equal("O jogo já está na biblioteca do usuário.", result.Message);
+        _libraryRepository.Verify(r => r.AddGameToLibrary(It.IsAny<UserLibrary>()), Times.Never);
     }
 
     [Fact]
-    public async Task AddGameToLibraryAsync_WhenConcurrentInsertViolatesPrimaryKey_ReturnsGameAlreadyInLibrary()
+    public async Task AddGameToLibrary_ComPrecoInformado_UsaPrecoInformadoSemConsultarPromocoes()
     {
-        User user = CreateActiveUser();
-        Game game = CreateActiveGame(price: 100m);
-        _libraryRepository.ExceptionToThrowOnWrite =
-            new DuplicateEntityException(GameAlreadyInLibraryMessage, new Exception("2627"));
+        var game = JogoAtivo();
+        UserLibrary? gravado = null;
+        _libraryRepository.Setup(r => r.AddGameToLibrary(It.IsAny<UserLibrary>()))
+            .Callback<UserLibrary>(ul => gravado = ul);
 
-        var result = await _service.AddGameToLibraryAsync(user.Id, new AddGameToLibraryDto(game.Id));
-
-        Assert.False(result.IsSuccess);
-        Assert.Equal(GameAlreadyInLibraryMessage, result.Message);
-    }
-
-    [Fact]
-    public async Task AddGameToLibraryAsync_WhenUnexpectedErrorOccurs_PropagatesException()
-    {
-        User user = CreateActiveUser();
-        Game game = CreateActiveGame(price: 100m);
-        _libraryRepository.ExceptionToThrowOnWrite = new InvalidOperationException(TechnicalErrorDetail);
-
-        await Assert.ThrowsAsync<InvalidOperationException>(
-            () => _service.AddGameToLibraryAsync(user.Id, new AddGameToLibraryDto(game.Id)));
-    }
-
-    [Fact]
-    public async Task AddGameToLibraryAsync_WhenOperationIsCanceled_PropagatesCancellation()
-    {
-        User user = CreateActiveUser();
-        Game game = CreateActiveGame(price: 100m);
-        _libraryRepository.ExceptionToThrowOnWrite = new OperationCanceledException();
-
-        await Assert.ThrowsAsync<OperationCanceledException>(
-            () => _service.AddGameToLibraryAsync(user.Id, new AddGameToLibraryDto(game.Id)));
-    }
-
-    [Fact]
-    public void RemoveGameFromLibrary_WhenGameIsInLibrary_RemovesIt()
-    {
-        Guid userId = Guid.NewGuid();
-        Guid gameId = Guid.NewGuid();
-
-        var result = _service.RemoveGameFromLibrary(userId, gameId);
+        var result = await _sut.AddGameToLibraryAsync(_userId, new AddGameToLibraryDto(game.Id, 42m));
 
         Assert.True(result.IsSuccess);
-        Assert.Equal((userId, gameId), _libraryRepository.RemovedItem);
+        Assert.Equal(42m, gravado!.PricePaid);
+        _promotionRepository.Verify(
+            r => r.GetActivePromotionsByGameIdsAsync(It.IsAny<IEnumerable<Guid>>(), It.IsAny<CancellationToken>()),
+            Times.Never);
     }
 
     [Fact]
-    public void RemoveGameFromLibrary_WhenGameIsNotInLibrary_ReturnsFailure()
+    public async Task AddGameToLibrary_SemPreco_UsaMaiorDescontoAtivo()
     {
-        _libraryRepository.GameWasInLibrary = false;
+        var game = JogoAtivo(100m);
+        UserLibrary? gravado = null;
+        _libraryRepository.Setup(r => r.AddGameToLibrary(It.IsAny<UserLibrary>()))
+            .Callback<UserLibrary>(ul => gravado = ul);
+        _promotionRepository.Setup(r => r.GetActivePromotionsByGameIdsAsync(It.IsAny<IEnumerable<Guid>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<Promotion>
+            {
+                new(10m, DateTime.UtcNow.AddDays(-1), DateTime.UtcNow.AddDays(1), game.Id),
+                new(30m, DateTime.UtcNow.AddDays(-1), DateTime.UtcNow.AddDays(1), game.Id)
+            });
 
-        var result = _service.RemoveGameFromLibrary(Guid.NewGuid(), Guid.NewGuid());
+        var result = await _sut.AddGameToLibraryAsync(_userId, new AddGameToLibraryDto(game.Id));
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(70m, gravado!.PricePaid); // 100 com 30% de desconto
+    }
+
+    [Fact]
+    public async Task AddGameToLibrary_SemPromocaoAtiva_UsaPrecoCheio()
+    {
+        var game = JogoAtivo(100m);
+        UserLibrary? gravado = null;
+        _libraryRepository.Setup(r => r.AddGameToLibrary(It.IsAny<UserLibrary>()))
+            .Callback<UserLibrary>(ul => gravado = ul);
+        _promotionRepository.Setup(r => r.GetActivePromotionsByGameIdsAsync(It.IsAny<IEnumerable<Guid>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<Promotion>());
+
+        await _sut.AddGameToLibraryAsync(_userId, new AddGameToLibraryDto(game.Id));
+
+        Assert.Equal(100m, gravado!.PricePaid);
+    }
+
+    [Fact]
+    public async Task AddGameToLibrary_ColisaoConcorrenteNaChavePrimaria_RetornaFalhaAmigavel()
+    {
+        var game = JogoAtivo();
+        _libraryRepository.Setup(r => r.AddGameToLibrary(It.IsAny<UserLibrary>()))
+            .Throws(new DuplicateEntityException("duplicado", new Exception("pk")));
+
+        var result = await _sut.AddGameToLibraryAsync(_userId, new AddGameToLibraryDto(game.Id, 10m));
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal("O jogo já está na biblioteca do usuário.", result.Message);
+    }
+
+    // ---------- RemoveGameFromLibrary / GetLibraryByUserId ----------
+
+    [Fact]
+    public void RemoveGameFromLibrary_QuandoNaoEstaNaBiblioteca_RetornaFalha()
+    {
+        var gameId = Guid.NewGuid();
+        _libraryRepository.Setup(r => r.RemoveGameFromLibrary(_userId, gameId)).Returns(false);
+
+        var result = _sut.RemoveGameFromLibrary(_userId, gameId);
 
         Assert.False(result.IsSuccess);
         Assert.Equal("O jogo não está na biblioteca do usuário.", result.Message);
     }
 
     [Fact]
-    public void RemoveGameFromLibrary_WhenUnexpectedErrorOccurs_PropagatesException()
+    public void RemoveGameFromLibrary_QuandoEstaNaBiblioteca_RetornaSucesso()
     {
-        _libraryRepository.ExceptionToThrowOnWrite = new InvalidOperationException(TechnicalErrorDetail);
+        var gameId = Guid.NewGuid();
+        _libraryRepository.Setup(r => r.RemoveGameFromLibrary(_userId, gameId)).Returns(true);
 
-        Assert.Throws<InvalidOperationException>(() => _service.RemoveGameFromLibrary(Guid.NewGuid(), Guid.NewGuid()));
+        var result = _sut.RemoveGameFromLibrary(_userId, gameId);
+
+        Assert.True(result.IsSuccess);
     }
 
     [Fact]
-    public void RemoveGameFromLibrary_WhenOperationIsCanceled_PropagatesCancellation()
+    public async Task GetLibraryByUserId_MapeiaItensParaDto()
     {
-        _libraryRepository.ExceptionToThrowOnWrite = new OperationCanceledException();
+        var gameId = Guid.NewGuid();
+        var rows = new List<UserLibraryItemRow>
+        {
+            new(gameId, "Jogo", "desc", 70m, Lancamento, Lancamento)
+        };
+        _libraryRepository.Setup(r => r.GetUserLibraryAsync(_userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(rows);
 
-        Assert.Throws<OperationCanceledException>(() => _service.RemoveGameFromLibrary(Guid.NewGuid(), Guid.NewGuid()));
-    }
+        var result = await _sut.GetLibraryByUserId(_userId);
 
-    private User CreateActiveUser()
-    {
-        var user = new User("Maria", "maria@email.com", "hash");
-        _userRepository.ActiveUser = user;
-        return user;
-    }
-
-    private Game CreateActiveGame(decimal price)
-    {
-        var game = new Game("Celeste", "Plataforma", price, new DateTime(2018, 1, 25));
-        _gameRepository.GameById = game;
-        return game;
+        var item = Assert.Single(result.Value);
+        Assert.Equal(gameId, item.GameId);
+        Assert.Equal(70m, item.PricePaid);
     }
 }

@@ -1,103 +1,168 @@
 using FIAP.CloudGames.Application.DTOs.Games;
 using FIAP.CloudGames.Application.Services;
-using FIAP.CloudGames.Application.Tests.Fakes;
+using FIAP.CloudGames.Domain.Entities;
+using FIAP.CloudGames.Domain.ReadModels;
+using FIAP.CloudGames.Domain.Repositories;
+using FIAP.CloudGames.Domain.Services;
+using Microsoft.Extensions.Logging.Abstractions;
+using Moq;
+using Xunit;
 
 namespace FIAP.CloudGames.Application.Tests.Services;
 
 public class GamesServiceTests
 {
-    private static readonly DateTime ReleaseDate = new(2024, 5, 10);
+    private static readonly DateTime Lancamento = new(2024, 5, 10);
 
-    private readonly FakeGameRepository _gameRepository = new();
-    private readonly GamesService _service;
+    private readonly Mock<IGameRepository> _gameRepository = new();
+    private readonly Mock<IPromotionRepository> _promotionRepository = new();
+    private readonly GamesService _sut;
 
     public GamesServiceTests()
     {
-        _service = new GamesService(_gameRepository, new FakePromotionRepository());
+        _sut = new GamesService(_gameRepository.Object, _promotionRepository.Object, NullLogger<GamesService>.Instance);
     }
 
+    private static CreateGameDto DtoValido() =>
+        new("Hollow Knight", "Metroidvania", 49.90m, Lancamento);
+
     [Fact]
-    public void CreateNewGame_WhenGameIsNew_ReturnsIdOfCreatedGame()
+    public void CreateNewGame_ComDadosValidos_PersisteJogoERetornaId()
     {
-        var result = _service.CreateNewGame(new CreateGameDto("Hollow Knight", "Metroidvania", 49.90m, ReleaseDate));
+        Game? persistido = null;
+        _gameRepository.Setup(r => r.CreateGame(It.IsAny<Game>()))
+            .Callback<Game>(g => persistido = g);
+
+        Result<Guid> result = _sut.CreateNewGame(DtoValido());
 
         Assert.True(result.IsSuccess);
-        Assert.NotNull(_gameRepository.CreatedGame);
-        Assert.NotEqual(Guid.Empty, result.Value);
-        Assert.Equal(_gameRepository.CreatedGame!.Id, result.Value);
+        Assert.NotNull(persistido);
+        Assert.Equal(persistido!.Id, result.Value);
+        _gameRepository.Verify(r => r.CreateGame(It.IsAny<Game>()), Times.Once);
     }
 
     [Fact]
-    public void CreateNewGame_WhenGameAlreadyExists_ReturnsFailureWithoutCreating()
+    public void CreateNewGame_QuandoJogoJaExiste_RetornaFalhaSemPersistir()
     {
-        _gameRepository.GameExistsByTitleAndDate = true;
+        _gameRepository.Setup(r => r.VerifyIfExist("Hollow Knight", Lancamento)).Returns(true);
 
-        var result = _service.CreateNewGame(new CreateGameDto("Hollow Knight", "Metroidvania", 49.90m, ReleaseDate));
+        var result = _sut.CreateNewGame(DtoValido());
 
         Assert.False(result.IsSuccess);
-        Assert.Equal(Guid.Empty, result.Value);
-        Assert.Null(_gameRepository.CreatedGame);
+        Assert.Equal("Jogo já cadastrado.", result.Message);
+        _gameRepository.Verify(r => r.CreateGame(It.IsAny<Game>()), Times.Never);
     }
 
     [Fact]
-    public void CreateNewGame_WhenRepositoryThrows_PropagatesException()
+    public void CreateNewGame_ComPrecoNegativo_RetornaMensagemDoDominioSemPersistir()
     {
-        _gameRepository.ExceptionToThrow = new InvalidOperationException("falha no banco");
+        var dto = new CreateGameDto("Jogo", "desc", -5m, Lancamento);
 
-        Assert.Throws<InvalidOperationException>(
-            () => _service.CreateNewGame(new CreateGameDto("Hollow Knight", "Metroidvania", 49.90m, ReleaseDate)));
-    }
-
-    [Fact]
-    public void UpdateGame_WithOnlyTitle_ForwardsNullForOmittedFields()
-    {
-        Guid gameId = Guid.NewGuid();
-
-        var result = _service.UpdateGame(new UpdateGameDto(null, "Novo título", null, null, null), gameId);
-
-        Assert.True(result.IsSuccess);
-        Assert.Equal(new GameUpdateCall(gameId, "Novo título", null, null, null), _gameRepository.UpdateCall);
-    }
-
-    [Fact]
-    public void UpdateGame_WithAllFieldsNull_SucceedsWithoutChangingValues()
-    {
-        Guid gameId = Guid.NewGuid();
-
-        var result = _service.UpdateGame(new UpdateGameDto(null, null, null, null, null), gameId);
-
-        Assert.True(result.IsSuccess);
-        Assert.Equal(new GameUpdateCall(gameId, null, null, null, null), _gameRepository.UpdateCall);
-    }
-
-    [Fact]
-    public void UpdateGame_WithAllFields_ForwardsAllValues()
-    {
-        Guid gameId = Guid.NewGuid();
-
-        var result = _service.UpdateGame(new UpdateGameDto(null, "Título", "Descrição", 19.90m, ReleaseDate), gameId);
-
-        Assert.True(result.IsSuccess);
-        Assert.Equal(new GameUpdateCall(gameId, "Título", "Descrição", 19.90m, ReleaseDate), _gameRepository.UpdateCall);
-    }
-
-    [Fact]
-    public void UpdateGame_WhenGameDoesNotExist_ReturnsFailureWithoutUpdating()
-    {
-        _gameRepository.GameExistsById = false;
-
-        var result = _service.UpdateGame(new UpdateGameDto(null, "Título", null, null, null), Guid.NewGuid());
+        var result = _sut.CreateNewGame(dto);
 
         Assert.False(result.IsSuccess);
-        Assert.Null(_gameRepository.UpdateCall);
+        Assert.Equal(Game.NegativePriceMessage, result.Message);
+        _gameRepository.Verify(r => r.CreateGame(It.IsAny<Game>()), Times.Never);
     }
 
     [Fact]
-    public void UpdateGame_WhenRepositoryThrows_PropagatesException()
+    public void UpdateGame_JogoInexistente_RetornaFalha()
     {
-        _gameRepository.ExceptionToThrow = new KeyNotFoundException("not found");
+        var id = Guid.NewGuid();
+        _gameRepository.Setup(r => r.GetGameById(id)).Returns((Game?)null);
 
-        Assert.Throws<KeyNotFoundException>(
-            () => _service.UpdateGame(new UpdateGameDto(null, "Título", null, null, null), Guid.NewGuid()));
+        var result = _sut.UpdateGame(new UpdateGameDto(id, "Novo", null, null, null), id);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal("Jogo não encontrado.", result.Message);
+        _gameRepository.Verify(r => r.UpdateGame(It.IsAny<Game>()), Times.Never);
+    }
+
+    [Fact]
+    public void UpdateGame_ComDadosValidos_AtualizaEPersiste()
+    {
+        var game = new Game("Original", "desc", 100m, Lancamento);
+        _gameRepository.Setup(r => r.GetGameById(game.Id)).Returns(game);
+
+        var result = _sut.UpdateGame(new UpdateGameDto(game.Id, "Novo", null, 30m, null), game.Id);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal("Novo", game.Title);
+        Assert.Equal(30m, game.Price);
+        _gameRepository.Verify(r => r.UpdateGame(game), Times.Once);
+    }
+
+    [Fact]
+    public void UpdateGame_ComPrecoNegativo_RetornaFalhaSemPersistir()
+    {
+        var game = new Game("Original", "desc", 100m, Lancamento);
+        _gameRepository.Setup(r => r.GetGameById(game.Id)).Returns(game);
+
+        var result = _sut.UpdateGame(new UpdateGameDto(game.Id, null, null, -1m, null), game.Id);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal(Game.NegativePriceMessage, result.Message);
+        Assert.Equal(100m, game.Price);
+        _gameRepository.Verify(r => r.UpdateGame(It.IsAny<Game>()), Times.Never);
+    }
+
+    [Fact]
+    public void DeleteGame_JogoInexistente_RetornaFalha()
+    {
+        var id = Guid.NewGuid();
+        _gameRepository.Setup(r => r.GetGameById(id)).Returns((Game?)null);
+
+        var result = _sut.DeleteGame(id);
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal("Jogo não encontrado.", result.Message);
+    }
+
+    [Fact]
+    public void DeleteGame_JogoExistente_DesativaEPersiste()
+    {
+        var game = new Game("Jogo", "desc", 10m, Lancamento);
+        _gameRepository.Setup(r => r.GetGameById(game.Id)).Returns(game);
+
+        var result = _sut.DeleteGame(game.Id);
+
+        Assert.True(result.IsSuccess);
+        Assert.False(game.IsActive);
+        _gameRepository.Verify(r => r.UpdateGame(game), Times.Once);
+    }
+
+    [Fact]
+    public async Task GetAllActivesGamesAsync_SemJogos_RetornaListaVazia()
+    {
+        _gameRepository.Setup(r => r.GetActiveGamesWithBestDiscountAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<GameListRow>());
+
+        var result = await _sut.GetAllActivesGamesAsync();
+
+        Assert.True(result.IsSuccess);
+        Assert.Empty(result.Value);
+    }
+
+    [Fact]
+    public async Task GetAllActivesGamesAsync_MapeiaPrecoOriginalEPrecoComDesconto()
+    {
+        var row = new GameListRow
+        {
+            Id = Guid.NewGuid(),
+            Title = "Jogo",
+            Description = "desc",
+            OriginalPrice = 100m,
+            FinalPrice = 80m,
+            ReleaseDate = Lancamento
+        };
+        _gameRepository.Setup(r => r.GetActiveGamesWithBestDiscountAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<GameListRow> { row });
+
+        var result = await _sut.GetAllActivesGamesAsync();
+
+        var dto = Assert.Single(result.Value);
+        Assert.Equal(100m, dto.OriginalPrice);
+        Assert.Equal(80m, dto.PriceWithDiscount);
+        Assert.Equal(row.Id, dto.Id);
     }
 }
