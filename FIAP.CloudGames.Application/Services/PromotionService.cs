@@ -42,6 +42,11 @@ public class PromotionService : IPromotionService
         try
         {
             Promotion promotion = PromotionMapping.MapPromotionToCreate(promotionDto);
+
+            // Sem esta checagem, um GameId inexistente só falharia na FK do banco (500).
+            if (!_gameRepository.VerifyIfExist(promotionDto.GameId))
+                return Result.Failure(GameNotFoundMessage);
+
             _promotionRepository.CreatePromotion(promotion);
 
             return Result.Success();

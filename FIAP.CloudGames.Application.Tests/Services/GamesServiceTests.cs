@@ -161,8 +161,8 @@ public class GamesServiceTests
         var result = await _sut.GetAllActivesGamesAsync();
 
         var dto = Assert.Single(result.Value);
-        Assert.Equal(100m, dto.OriginalPrice);
-        Assert.Equal(80m, dto.PriceWithDiscount);
-        Assert.Equal(row.Id, dto.Id);
+        Assert.Equal(100m, dto.originalPrice);
+        Assert.Equal(80m, dto.priceWithDiscount);
+        Assert.Equal(row.Id, dto.id);
     }
 }
