@@ -36,7 +36,7 @@ public class GamesController : ControllerBase
     [IsAdmin]
     public IActionResult Create([FromBody] CreateGameDto gameDto)
     {
-        Result<Guid> result = _gamesService.CreateNewGame(gameDto);
+        Domain.Services.Result<Guid> result = _gamesService.CreateNewGame(gameDto);
 
         return result.IsSuccess 
         ? Created($"api/games/{result.Value}", result.Value) 

@@ -37,8 +37,8 @@ Projeto entregue no **Tech Challenge — Fase 1** da Pós Tech FIAP (.NET).
 |---|---|
 | Grupo | Grupo 19 |
 | Integrantes (Discord) | Daniel Fernandes Cardoso, Eduardo Kumagai Rocha, Eric Brianez Giannetti, Steyce Saraiva Lazarevitch, VICENZO CORDEIRO CONTI  |
-| Integrantes (RM) |   |
-| Documentação DDD (Event Storming / Miro) | https://miro.com/welcomeonboard/bmlZdzNOU3B3VDZnMFV4dWl1c3lEWnEvZUVoemFiYStmMFNxNkFGR2sxUkI5YVl5bFRDSWIxaWtFUDRzampMc2diSWQvM1h5NGFhZ1cxeHR5aHU0azVEYTZ6bDcvN1RiVkNyRmppNFhJQ1Z5dTVCUnNWNHRGNkY0QmpjZDRrbWxBd044SHFHaVlWYWk0d3NxeHNmeG9BPT0hdjE=?share_link_id=965805355661 |
+| Integrantes (RM) | Eric(RM379353) - Eduardo(RM379348)  |
+| Documentação DDD (Event Storming / Miro) | https://miro.com/app/board/uXjVERVmBlE=/?share_link_id=626926581875 |
 | Vídeo de demonstração | _preencher_ |
 | Repositório | https://github.com/14NET-FIAP/FIAP.CloudGames |
 
