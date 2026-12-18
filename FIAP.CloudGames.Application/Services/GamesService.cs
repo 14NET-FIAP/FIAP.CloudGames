@@ -90,5 +90,10 @@ public class GamesService : IGamesService
         return Result.Success();
     }
 
+    public IEnumerable<GameCatalogRow> QueryActiveGameCatalog()
+    {
+        return _gameRepository.QueryActiveGameCatalog();
+    }
+
     private bool VerifyGameExists(string name, DateTime releaseDate) => _gameRepository.VerifyIfExist(name, releaseDate);
 }

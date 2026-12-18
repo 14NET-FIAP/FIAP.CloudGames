@@ -10,6 +10,8 @@ builder.Services.AddAppConnections(builder.Configuration);
 builder.Services.AddAuthenticationJwt(builder.Configuration);
 builder.Services.AddControllerConfig(builder.Configuration);
 builder.Services.AddMongoDbLogging(builder.Configuration);
+builder.Services.AddGraphQlConfigs();
+
 
 
 var app = builder.Build();
@@ -27,5 +29,7 @@ app.UseHttpsRedirection();
 app.UseAuthorization();
 
 app.MapControllers();
+
+app.MapGraphQL();
 
 app.Run();
