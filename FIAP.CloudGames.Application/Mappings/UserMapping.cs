@@ -1,6 +1,7 @@
 ﻿using FIAP.CloudGames.Application.DTOs.User;
 using FIAP.CloudGames.Domain.Entities;
 using FIAP.CloudGames.Domain.ReadModels;
+using FIAP.CloudGames.Domain.ValueObjects;
 using FIAP.CloudGames.Infra.Security;
 using System;
 using System.Collections.Generic;
@@ -16,7 +17,7 @@ public static class UserMapping
     {
         return new User(
             userDto.Name,
-            userDto.Email,
+            EmailValueObject.IsValid(userDto.Email).Value,
             SecurityHelper.HashPassword(userDto.Password)
         );
     }

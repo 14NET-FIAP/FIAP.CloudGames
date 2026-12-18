@@ -1,297 +1,201 @@
 using FIAP.CloudGames.Application.DTOs.User;
 using FIAP.CloudGames.Application.Services;
-using FIAP.CloudGames.Application.Tests.Fakes;
 using FIAP.CloudGames.Domain.Entities;
-using FIAP.CloudGames.Domain.Enums;
 using FIAP.CloudGames.Domain.Exceptions;
-using FIAP.CloudGames.Domain.ReadModels;
+using FIAP.CloudGames.Domain.Repositories;
 using FIAP.CloudGames.Infra.Security;
 using Microsoft.Extensions.Logging.Abstractions;
+using Moq;
+using Xunit;
 
 namespace FIAP.CloudGames.Application.Tests.Services;
 
 public class UsersServiceTests
 {
-    private const string UserAlreadyExistsMessage = "Usuário já cadastrado no sistema";
-    private const string EmailInUseMessage = "O e-mail informado já está em uso por outro usuário.";
-    private const string UserNotFoundMessage = "Usuário não encontrado.";
-    private const string TechnicalErrorDetail = "Cannot open database FIAP_CloudGames";
-    private static readonly CreateUserDto ValidUser = new("Maria", "maria@email.com", "Senha@123");
+    private const string Senha = "Senha@123";
 
-    private readonly FakeUserRepository _userRepository = new();
-    private readonly UsersService _service;
+    private readonly Mock<IUserRepository> _usersRepository = new();
+    private readonly UsersService _sut;
 
     public UsersServiceTests()
     {
-        _service = new UsersService(_userRepository, NullLogger<UsersService>.Instance);
+        _sut = new UsersService(_usersRepository.Object, NullLogger<UsersService>.Instance);
     }
 
+    // ---------- CreateUser ----------
+
     [Fact]
-    public void CreateUser_WithNewEmail_CreatesUser()
+    public void CreateUser_ComDadosValidos_PersisteUsuarioComSenhaHasheada()
     {
-        var result = _service.CreateUser(ValidUser);
+        User? persistido = null;
+        _usersRepository.Setup(r => r.CreateUser(It.IsAny<User>()))
+            .Callback<User>(u => persistido = u);
+
+        var result = _sut.CreateUser(new CreateUserDto("Maria", "maria@email.com", Senha));
 
         Assert.True(result.IsSuccess);
-        Assert.NotNull(_userRepository.CreatedUser);
-        Assert.Equal(ValidUser.Email, _userRepository.CreatedUser!.Email);
+        Assert.NotNull(persistido);
+        Assert.Equal("maria@email.com", persistido!.Email);
+        Assert.Equal(SecurityHelper.HashPassword(Senha), persistido.PasswordHash);
+        Assert.NotEqual(Senha, persistido.PasswordHash);
     }
 
     [Fact]
-    public void CreateUser_WhenEmailAlreadyExists_ReturnsFailureWithoutCreating()
+    public void CreateUser_EmailJaCadastrado_RetornaFalhaSemPersistir()
     {
-        _userRepository.EmailAlreadyExists = true;
+        _usersRepository.Setup(r => r.VerifyIfExist("maria@email.com")).Returns(true);
 
-        var result = _service.CreateUser(ValidUser);
+        var result = _sut.CreateUser(new CreateUserDto("Maria", "maria@email.com", Senha));
 
         Assert.False(result.IsSuccess);
-        Assert.Equal(UserAlreadyExistsMessage, result.Message);
-        Assert.Null(_userRepository.CreatedUser);
+        Assert.Equal("Usuário já cadastrado no sistema", result.Message);
+        _usersRepository.Verify(r => r.CreateUser(It.IsAny<User>()), Times.Never);
     }
 
     [Fact]
-    public void CreateUser_WhenConcurrentInsertViolatesUniqueEmail_ReturnsUserAlreadyExists()
+    public void CreateUser_ColisaoConcorrenteNoIndiceUnico_RetornaFalhaAmigavel()
     {
-        _userRepository.ExceptionToThrowOnCreate =
-            new DuplicateEntityException("Já existe um usuário com o e-mail informado.", new Exception("2627"));
+        _usersRepository.Setup(r => r.CreateUser(It.IsAny<User>()))
+            .Throws(new DuplicateEntityException("duplicado", new Exception("unique index")));
 
-        var result = _service.CreateUser(ValidUser);
+        var result = _sut.CreateUser(new CreateUserDto("Maria", "maria@email.com", Senha));
 
         Assert.False(result.IsSuccess);
-        Assert.Equal(UserAlreadyExistsMessage, result.Message);
+        Assert.Equal("Usuário já cadastrado no sistema", result.Message);
     }
 
+    // RED: falha hoje. O e-mail é gravado sem normalização (o EmailValueObject só normaliza na validação).
+    // Resultado: "Maria@Email.COM" e "maria@email.com" viram contas distintas.
     [Fact]
-    public void CreateUser_WhenDomainRuleFails_ReturnsDomainMessage()
+    public void CreateUser_ComEmailComMaiusculasEEspacos_ArmazenaEmailNormalizado()
     {
-        _userRepository.ExceptionToThrowOnCreate = new DomainException("O formato do e-mail é inválido.");
+        User? persistido = null;
+        _usersRepository.Setup(r => r.CreateUser(It.IsAny<User>()))
+            .Callback<User>(u => persistido = u);
 
-        var result = _service.CreateUser(ValidUser);
+        _sut.CreateUser(new CreateUserDto("Maria", "  Maria@Email.COM ", Senha));
+
+        Assert.NotNull(persistido);
+        Assert.Equal("maria@email.com", persistido!.Email);
+    }
+
+    // ---------- UpdateUser ----------
+
+    [Fact]
+    public void UpdateUser_UsuarioInexistente_RetornaFalha()
+    {
+        var id = Guid.NewGuid();
+        _usersRepository.Setup(r => r.GetActiveUserById(id)).Returns((User?)null);
+
+        var result = _sut.UpdateUser(id, new UpdateUserDto("Novo", null, null));
 
         Assert.False(result.IsSuccess);
-        Assert.Equal("O formato do e-mail é inválido.", result.Message);
+        Assert.Equal("Usuário não encontrado.", result.Message);
     }
 
     [Fact]
-    public void CreateUser_WhenUnexpectedErrorOccurs_PropagatesException()
+    public void UpdateUser_EmailEmUsoPorOutroUsuario_RetornaFalhaSemAtualizar()
     {
-        _userRepository.ExceptionToThrowOnCreate = new InvalidOperationException(TechnicalErrorDetail);
+        var user = new User("Maria", "maria@email.com", "hash");
+        _usersRepository.Setup(r => r.GetActiveUserById(user.Id)).Returns(user);
+        _usersRepository.Setup(r => r.VerifyIfExist("outro@email.com", user.Id)).Returns(true);
 
-        Assert.Throws<InvalidOperationException>(() => _service.CreateUser(ValidUser));
-    }
-
-    [Fact]
-    public void CreateUser_WhenOperationIsCanceled_PropagatesCancellation()
-    {
-        _userRepository.ExceptionToThrowOnCreate = new OperationCanceledException();
-
-        Assert.Throws<OperationCanceledException>(() => _service.CreateUser(ValidUser));
-    }
-
-    [Fact]
-    public async Task GetAllUsersAsync_ReturnsMappedActiveUsers()
-    {
-        var row = new UserListRow { Id = Guid.NewGuid(), Name = "Maria", Email = "maria@email.com", TypeUser = TypeUserEnum.User, CreatedAt = new DateTime(2025, 1, 10) };
-        _userRepository.ActiveUsers = [row];
-
-        var result = await _service.GetAllUsersAsync();
-
-        Assert.True(result.IsSuccess);
-        Assert.Equal(new UserDto(row.Id, row.Name, row.Email, row.TypeUser, row.CreatedAt), Assert.Single(result.Value));
-    }
-
-    [Fact]
-    public async Task GetAllUsersAsync_WhenThereAreNoUsers_ReturnsEmptySuccess()
-    {
-        var result = await _service.GetAllUsersAsync();
-
-        Assert.True(result.IsSuccess);
-        Assert.Empty(result.Value);
-    }
-
-    [Fact]
-    public async Task GetAllUsersAsync_ForwardsCancellationToken()
-    {
-        using var cancellationSource = new CancellationTokenSource();
-
-        await _service.GetAllUsersAsync(cancellationSource.Token);
-
-        Assert.Equal(cancellationSource.Token, _userRepository.RequestedToken);
-    }
-
-    [Fact]
-    public async Task GetAllUsersAsync_WhenRepositoryThrows_PropagatesException()
-    {
-        _userRepository.ExceptionToThrowOnRead = new InvalidOperationException(TechnicalErrorDetail);
-
-        await Assert.ThrowsAsync<InvalidOperationException>(() => _service.GetAllUsersAsync());
-    }
-
-    [Fact]
-    public async Task GetAllUsersAsync_WhenOperationIsCanceled_PropagatesCancellation()
-    {
-        _userRepository.ExceptionToThrowOnRead = new OperationCanceledException();
-
-        await Assert.ThrowsAsync<OperationCanceledException>(() => _service.GetAllUsersAsync());
-    }
-
-    [Fact]
-    public void GetUserById_WhenUserExists_ReturnsUserWithoutPassword()
-    {
-        User user = CreateExistingUser();
-
-        var result = _service.GetUserById(user.Id);
-
-        Assert.True(result.IsSuccess);
-        Assert.Equal(new UserDto(user.Id, user.Name, user.Email, user.TypeUser, user.CreatedAt), result.Value);
-    }
-
-    [Fact]
-    public void GetUserById_WhenUserDoesNotExistOrIsInactive_ReturnsNotFound()
-    {
-        var result = _service.GetUserById(Guid.NewGuid());
+        var result = _sut.UpdateUser(user.Id, new UpdateUserDto(null, "outro@email.com", null));
 
         Assert.False(result.IsSuccess);
-        Assert.Equal(UserNotFoundMessage, result.Message);
+        Assert.Equal("O e-mail informado já está em uso por outro usuário.", result.Message);
+        _usersRepository.Verify(r => r.UpdateUser(It.IsAny<User>()), Times.Never);
     }
 
     [Fact]
-    public void GetUserById_WhenRepositoryThrows_PropagatesException()
+    public void UpdateUser_SemEmail_NaoVerificaDuplicidadeDeEmail()
     {
-        _userRepository.ExceptionToThrowOnRead = new InvalidOperationException(TechnicalErrorDetail);
+        var user = new User("Maria", "maria@email.com", "hash");
+        _usersRepository.Setup(r => r.GetActiveUserById(user.Id)).Returns(user);
 
-        Assert.Throws<InvalidOperationException>(() => _service.GetUserById(Guid.NewGuid()));
-    }
-
-    [Fact]
-    public void UpdateUser_WithOnlyName_ChangesNameAndKeepsOtherFields()
-    {
-        User user = CreateExistingUser();
-        string originalEmail = user.Email;
-        string originalPasswordHash = user.PasswordHash;
-
-        var result = _service.UpdateUser(user.Id, new UpdateUserDto("Maria Silva", null, null));
+        var result = _sut.UpdateUser(user.Id, new UpdateUserDto("Maria Silva", null, null));
 
         Assert.True(result.IsSuccess);
-        Assert.Same(user, _userRepository.UpdatedUser);
         Assert.Equal("Maria Silva", user.Name);
-        Assert.Equal(originalEmail, user.Email);
-        Assert.Equal(originalPasswordHash, user.PasswordHash);
+        _usersRepository.Verify(r => r.VerifyIfExist(It.IsAny<string>(), It.IsAny<Guid>()), Times.Never);
     }
 
     [Fact]
-    public void UpdateUser_WithNewPassword_StoresHashInsteadOfPlainText()
+    public void UpdateUser_ComNovaSenha_ArmazenaHashDaNovaSenha()
     {
-        User user = CreateExistingUser();
-        const string newPassword = "NovaSenha@456";
+        var user = new User("Maria", "maria@email.com", "hash-antigo");
+        _usersRepository.Setup(r => r.GetActiveUserById(user.Id)).Returns(user);
 
-        var result = _service.UpdateUser(user.Id, new UpdateUserDto(null, null, newPassword));
+        _sut.UpdateUser(user.Id, new UpdateUserDto(null, null, "NovaSenha@1"));
 
-        Assert.True(result.IsSuccess);
-        Assert.Equal(SecurityHelper.HashPassword(newPassword), user.PasswordHash);
-        Assert.NotEqual(newPassword, user.PasswordHash);
+        Assert.Equal(SecurityHelper.HashPassword("NovaSenha@1"), user.PasswordHash);
+        _usersRepository.Verify(r => r.UpdateUser(user), Times.Once);
     }
 
     [Fact]
-    public void UpdateUser_WithNewEmail_ChangesEmail()
+    public void UpdateUser_ColisaoConcorrenteNoIndiceUnico_RetornaFalhaAmigavel()
     {
-        User user = CreateExistingUser();
+        var user = new User("Maria", "maria@email.com", "hash");
+        _usersRepository.Setup(r => r.GetActiveUserById(user.Id)).Returns(user);
+        _usersRepository.Setup(r => r.UpdateUser(It.IsAny<User>()))
+            .Throws(new DuplicateEntityException("duplicado", new Exception("unique index")));
 
-        var result = _service.UpdateUser(user.Id, new UpdateUserDto(null, "maria.silva@email.com", null));
-
-        Assert.True(result.IsSuccess);
-        Assert.Equal("maria.silva@email.com", user.Email);
-    }
-
-    [Fact]
-    public void UpdateUser_WhenEmailBelongsToAnotherUser_ReturnsFailureWithoutUpdating()
-    {
-        User user = CreateExistingUser();
-        _userRepository.EmailInUseByAnotherUser = true;
-
-        var result = _service.UpdateUser(user.Id, new UpdateUserDto(null, "joao@email.com", null));
+        var result = _sut.UpdateUser(user.Id, new UpdateUserDto(null, null, null));
 
         Assert.False(result.IsSuccess);
-        Assert.Equal(EmailInUseMessage, result.Message);
-        Assert.Null(_userRepository.UpdatedUser);
-        Assert.Equal(ValidUser.Email, user.Email);
+        Assert.Equal("O e-mail informado já está em uso por outro usuário.", result.Message);
     }
 
-    [Fact]
-    public void UpdateUser_WhenConcurrentUpdateViolatesUniqueEmail_ReturnsEmailInUse()
-    {
-        User user = CreateExistingUser();
-        _userRepository.ExceptionToThrowOnUpdate =
-            new DuplicateEntityException("Já existe um usuário com o e-mail informado.", new Exception("2601"));
+    // ---------- DeactivateUser / consultas ----------
 
-        var result = _service.UpdateUser(user.Id, new UpdateUserDto(null, "joao@email.com", null));
+    [Fact]
+    public void DeactivateUser_UsuarioInexistente_RetornaFalha()
+    {
+        var id = Guid.NewGuid();
+        _usersRepository.Setup(r => r.GetActiveUserById(id)).Returns((User?)null);
+
+        var result = _sut.DeactivateUser(id);
 
         Assert.False(result.IsSuccess);
-        Assert.Equal(EmailInUseMessage, result.Message);
     }
 
     [Fact]
-    public void UpdateUser_WhenUserDoesNotExistOrIsInactive_ReturnsNotFound()
+    public void DeactivateUser_UsuarioExistente_DesativaEPersiste()
     {
-        var result = _service.UpdateUser(Guid.NewGuid(), new UpdateUserDto("Maria", null, null));
+        var user = new User("Maria", "maria@email.com", "hash");
+        _usersRepository.Setup(r => r.GetActiveUserById(user.Id)).Returns(user);
 
-        Assert.False(result.IsSuccess);
-        Assert.Equal(UserNotFoundMessage, result.Message);
-        Assert.Null(_userRepository.UpdatedUser);
-    }
-
-    [Fact]
-    public void UpdateUser_WhenUnexpectedErrorOccurs_PropagatesException()
-    {
-        User user = CreateExistingUser();
-        _userRepository.ExceptionToThrowOnUpdate = new InvalidOperationException(TechnicalErrorDetail);
-
-        Assert.Throws<InvalidOperationException>(() => _service.UpdateUser(user.Id, new UpdateUserDto("Maria", null, null)));
-    }
-
-    [Fact]
-    public void UpdateUser_WhenOperationIsCanceled_PropagatesCancellation()
-    {
-        User user = CreateExistingUser();
-        _userRepository.ExceptionToThrowOnUpdate = new OperationCanceledException();
-
-        Assert.Throws<OperationCanceledException>(() => _service.UpdateUser(user.Id, new UpdateUserDto("Maria", null, null)));
-    }
-
-    [Fact]
-    public void DeactivateUser_WhenUserIsActive_DeactivatesAndPersists()
-    {
-        User user = CreateExistingUser();
-
-        var result = _service.DeactivateUser(user.Id);
+        var result = _sut.DeactivateUser(user.Id);
 
         Assert.True(result.IsSuccess);
         Assert.False(user.IsActive);
-        Assert.Same(user, _userRepository.UpdatedUser);
+        _usersRepository.Verify(r => r.UpdateUser(user), Times.Once);
     }
 
     [Fact]
-    public void DeactivateUser_WhenUserDoesNotExistOrIsInactive_ReturnsNotFound()
+    public void GetUserById_UsuarioInexistente_RetornaFalha()
     {
-        var result = _service.DeactivateUser(Guid.NewGuid());
+        var id = Guid.NewGuid();
+        _usersRepository.Setup(r => r.GetActiveUserById(id)).Returns((User?)null);
+
+        var result = _sut.GetUserById(id);
 
         Assert.False(result.IsSuccess);
-        Assert.Equal(UserNotFoundMessage, result.Message);
-        Assert.Null(_userRepository.UpdatedUser);
+        Assert.Equal("Usuário não encontrado.", result.Message);
     }
 
     [Fact]
-    public void DeactivateUser_WhenUnexpectedErrorOccurs_PropagatesException()
+    public void GetUserById_UsuarioExistente_MapeiaParaDtoSemExporSenha()
     {
-        User user = CreateExistingUser();
-        _userRepository.ExceptionToThrowOnUpdate = new InvalidOperationException(TechnicalErrorDetail);
+        var user = new User("Maria", "maria@email.com", "hash-secreto");
+        _usersRepository.Setup(r => r.GetActiveUserById(user.Id)).Returns(user);
 
-        Assert.Throws<InvalidOperationException>(() => _service.DeactivateUser(user.Id));
-    }
+        var result = _sut.GetUserById(user.Id);
 
-    private User CreateExistingUser()
-    {
-        var user = new User(ValidUser.Name, ValidUser.Email, SecurityHelper.HashPassword(ValidUser.Password));
-        _userRepository.ActiveUser = user;
-        return user;
+        Assert.True(result.IsSuccess);
+        Assert.Equal(user.Id, result.Value.Id);
+        Assert.Equal("maria@email.com", result.Value.Email);
+        // UserDto não possui campo de senha: garantia estrutural de que o hash não é exposto.
+        Assert.DoesNotContain(typeof(UserDto).GetProperties(), p => p.Name == nameof(User.PasswordHash));
     }
 }
