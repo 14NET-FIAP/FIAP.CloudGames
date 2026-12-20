@@ -102,7 +102,7 @@ public class ExceptionHandlingMiddleware
     private static (int StatusCode, string Message) MapException(Exception exception) => exception switch
     {
         DomainException => (StatusCodes.Status400BadRequest, exception.Message),
-        KeyNotFoundException => (StatusCodes.Status404NotFound, exception.Message),
+        System.Collections.Generic.KeyNotFoundException => (StatusCodes.Status404NotFound, exception.Message),
         _ => (StatusCodes.Status500InternalServerError, UnexpectedErrorMessage)
     };
 

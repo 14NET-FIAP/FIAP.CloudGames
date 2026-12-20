@@ -1,7 +1,7 @@
 ﻿
 Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
-VisualStudioVersion = 17.14.36310.24 d17.14
+VisualStudioVersion = 17.14.36310.24
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FIAP.CloudGames.API", "FIAP.CloudGames\FIAP.CloudGames.API.csproj", "{5F8C33D9-6DE7-4334-AEA0-EC62813078CE}"
 EndProject
@@ -19,7 +19,11 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{CF6DFD5B
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "docs", "docs", "{1C455655-6B0B-4FD3-9A19-004822D4B08A}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FIAP.CloudGames.Domain.Tests", "FCG.Domain.Tests\FIAP.CloudGames.Domain.Tests.csproj", "{C14C61CB-8C22-4483-8BEF-54A7EB477C68}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FIAP.CloudGames.Domain.Tests", "FIAP.CloudGames.Domain.Tests\FIAP.CloudGames.Domain.Tests.csproj", "{C14C61CB-8C22-4483-8BEF-54A7EB477C68}"
+	ProjectSection(ProjectDependencies) = postProject
+		{377DF904-DCE6-4406-9630-7734BC372570} = {377DF904-DCE6-4406-9630-7734BC372570}
+		{6403755B-9262-4398-B423-9393B4357860} = {6403755B-9262-4398-B423-9393B4357860}
+	EndProjectSection
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FIAP.CloudGames.Application.Tests", "FIAP.CloudGames.Application.Tests\FIAP.CloudGames.Application.Tests.csproj", "{12C9C3BB-3EDA-4682-85E8-89DBADAF5762}"
 EndProject

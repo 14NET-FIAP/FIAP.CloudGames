@@ -3,7 +3,9 @@ using FIAP.CloudGames.DataBase.Context;
 using FIAP.CloudGames.Domain.Entities;
 using FIAP.CloudGames.Domain.ReadModels;
 using FIAP.CloudGames.Domain.Repositories;
+using FIAP.CloudGames.Domain.Services;
 using FIAP.CloudGames.Infra.Data;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using System.Data;
 using System.Diagnostics;
@@ -96,6 +98,30 @@ public class GameRepository : IGameRepository
         LogDapperCommand(nameof(GetActiveGamesWithBestDiscountAsync), sql, gameRows.Count, startTimestamp);
 
         return gameRows;
+    }
+
+    public IEnumerable<GameCatalogRow> QueryActiveGameCatalog()
+    {
+        DateTime now = DateTime.UtcNow;
+
+        return _context.Game.AsNoTracking().
+        Where(g => g.IsActive)
+        .Select(g => new
+        {
+            Game = g,
+            Discount = g.Promotions.Where(p => p.IsActive && p.StartDate < now && p.EndDate > now)
+            .Max(p => (decimal?)p.DiscountPercentage) ?? 0m
+        })
+        .Select(x=> new GameCatalogRow
+        {
+            Id = x.Game.Id,
+            Title = x.Game.Title,
+            Description = x.Game.Description,
+            OriginalPrice = x.Game.Price,
+            DiscountPercentage = x.Discount,
+            FinalPrice = Math.Round(x.Game.Price * (100 - x.Discount) / 100, 2),
+            ReleaseDate = x.Game.ReleaseDate,
+        }).ToList();
     }
 
     public Game? GetGameById(Guid id)

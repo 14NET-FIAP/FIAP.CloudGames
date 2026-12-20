@@ -6,6 +6,7 @@ using FIAP.CloudGames.Domain.Exceptions;
 using FIAP.CloudGames.Domain.ReadModels;
 using FIAP.CloudGames.Domain.Repositories;
 using FIAP.CloudGames.Domain.Services;
+using FIAP.CloudGames.Domain.ValueObjects;
 using FIAP.CloudGames.Infra.Security;
 using Microsoft.Extensions.Logging;
 using System;
@@ -83,11 +84,15 @@ public class UsersService : IUsersService
             if (user is null)
                 return Result.Failure(UserNotFoundMessage);
 
-            if (IsEmailInUseByAnotherUser(userDto.Email, id))
+            string? email = string.IsNullOrWhiteSpace(userDto.Email)
+                ? null
+                : EmailValueObject.IsValid(userDto.Email).Value;
+
+            if (IsEmailInUseByAnotherUser(email, id))
                 return Result.Failure(EmailInUseMessage);
 
             string? passwordHash = userDto.Password is null ? null : SecurityHelper.HashPassword(userDto.Password);
-            user.Update(userDto.Name, userDto.Email, passwordHash);
+            user.Update(userDto.Name, email, passwordHash);
             _usersRepository.UpdateUser(user);
 
             _logger.LogInformation("Usuário {UserId} atualizado", id);

@@ -40,7 +40,7 @@ public class UsersController : ControllerBase
     [IsSelfOrAdmin]
     public IActionResult GetUserById(Guid id)
     {
-        Result<UserDto> result = _usersService.GetUserById(id);
+        FIAP.CloudGames.Domain.Services.Result<UserDto> result = _usersService.GetUserById(id);
 
         return result.IsSuccess ? Ok(result.Value) : BadRequest(result);
     }

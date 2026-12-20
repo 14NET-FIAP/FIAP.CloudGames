@@ -18,4 +18,6 @@ public interface IGameRepository
     void UpdateGame(Game game);
     bool VerifyIfExist(string name, DateTime releaseDate);
     bool VerifyIfExist(Guid id);
+    
+    IEnumerable<GameCatalogRow> QueryActiveGameCatalog();
 }

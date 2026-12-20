@@ -1,5 +1,6 @@
 using FIAP.CloudGames.Infra.Logging;
 using MongoDB.Driver;
+using FIAP.CloudGames.API.GraphQl.Logs;
 
 namespace FIAP.CloudGames.API.Config;
 
@@ -26,6 +27,9 @@ public static class LoggingConfiguration
         services.AddSingleton<MongoLogChannel>();
         services.AddSingleton<ILoggerProvider, MongoLoggerProvider>();
         services.AddHostedService<MongoLogWriterService>();
+
+
+        services.AddSingleton<GraphQlErrorFilter>();
 
         return services;
     }
