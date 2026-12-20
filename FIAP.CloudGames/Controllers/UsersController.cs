@@ -32,6 +32,7 @@ public class UsersController : ControllerBase
 
     /// <summary>Retorna todos os usuários existentes.</summary>
     /// <response code="400">Falha retornada pelo serviço.</response>
+    /// <response code="401">Não autorizado.</response>
     [HttpGet]
     [IsAdmin]
     public async Task<IActionResult> GetAllUsers(CancellationToken ct)
