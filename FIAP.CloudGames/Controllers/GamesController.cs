@@ -16,7 +16,9 @@ public class GamesController : ControllerBase
     private readonly IGamesService _gamesService;
     public GamesController(IGamesService gamesService) => _gamesService = gamesService;
 
-
+    /// <summary>Lista os jogos ativos do catálogo.</summary>
+    /// <response code="200">Jogos ativos.</response>
+    /// <response code="400">Falha retornada pelo serviço.</response>
     [HttpGet]
     public async Task<IActionResult> Get(CancellationToken ct)
     {
@@ -32,6 +34,9 @@ public class GamesController : ControllerBase
     //    return Ok($"Game details for ID: {id}");
     //}
 
+    /// <summary>Cria um jogo.</summary>
+    /// <response code="201">Criou.</response>
+    /// <response code="400">Falha retornada pelo serviço.</response>
     [HttpPost]
     [IsAdmin]
     public IActionResult Create([FromBody] CreateGameDto gameDto)
@@ -44,6 +49,9 @@ public class GamesController : ControllerBase
 
     }
 
+    /// <summary>Atualiza um jogo.</summary>
+    /// <response code="204">No content.</response>
+    /// <response code="400">Falha retornada pelo serviço.</response>
     [HttpPut("{id}")]
     [IsAdmin]
     public IActionResult Update([FromBody] UpdateGameDto gameDto, Guid id)
@@ -52,6 +60,9 @@ public class GamesController : ControllerBase
         return result.IsSuccess ? NoContent() : BadRequest(result);
     }
 
+    /// <summary>Deleta um jogo.</summary>
+    /// <response code="204">No content.</response>
+    /// <response code="400">Falha retornada pelo serviço.</response>
     [HttpDelete("{id}")]
     [IsAdmin]
     public IActionResult Delete(Guid id)

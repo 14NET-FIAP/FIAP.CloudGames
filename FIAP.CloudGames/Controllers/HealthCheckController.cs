@@ -5,6 +5,8 @@ namespace FIAP.CloudGames.API.Controllers;
 [ApiController]
 public class HealthCheckController : ControllerBase
 {
+    /// <summary>Status da aplicação.</summary>
+    /// <response code="200">OK</response>
     [HttpGet("/health")]
     public IActionResult HealthCheck()
     {

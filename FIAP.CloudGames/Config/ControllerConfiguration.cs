@@ -1,5 +1,6 @@
 ﻿using FIAP.CloudGames.API.Middlewares;
 using Microsoft.OpenApi.Models;
+using System.Reflection;
 using System.Text.Json.Serialization;
 
 namespace FIAP.CloudGames.API.Config;
@@ -63,6 +64,14 @@ public static class ControllerConfiguration
                     Array.Empty<string>()
                 }
             });
+
+            // Comentários XML
+            string apiXml = System.IO.Path.Combine(AppContext.BaseDirectory, $"{Assembly.GetExecutingAssembly().GetName().Name}.xml");
+            c.IncludeXmlComments(apiXml, includeControllerXmlComments: true);
+
+            string applicationXml = System.IO.Path.Combine(AppContext.BaseDirectory, "FIAP.CloudGames.Application.xml");
+            if (File.Exists(applicationXml))
+                c.IncludeXmlComments(applicationXml);
         });
 
         return services;

@@ -23,6 +23,8 @@ public class LibraryController : ControllerBase
         _logger = logger;
     }
 
+    /// <summary>Retorna a biblioteca do usuário atual.</summary>
+    /// <response code="400">Falha retornada pelo serviço.</response>
     [HttpGet]
     public async Task<IActionResult> GetPersonalLibrary(CancellationToken ct)
     {
@@ -34,6 +36,9 @@ public class LibraryController : ControllerBase
         return result.IsSuccess ? Ok(result.Value) : BadRequest(result);
     }
 
+    /// <summary>Adiciona um jogo à biblioteca do usuário atual.</summary>
+    /// <response code="201">Adicionou o jogo.</response>
+    /// <response code="400">Falha retornada pelo serviço.</response>
     [HttpPost]
     public async Task<IActionResult> AddGameToPersonalLibrary([FromBody] AddGameToLibraryDto libraryDto, CancellationToken ct)
     {
@@ -45,6 +50,9 @@ public class LibraryController : ControllerBase
         return result.IsSuccess ? Created() : BadRequest(result);
     }
 
+    /// <summary>Adiciona um jogo à biblioteca do usuário especificado.</summary>
+    /// <response code="201">Adicionou o jogo.</response>
+    /// <response code="400">Falha retornada pelo serviço.</response>
     [HttpPost("{id}")]
     [IsAdmin]
     public async Task<IActionResult> AddGameToLibrary(Guid id, [FromBody] AddGameToLibraryDto libraryDto, CancellationToken ct)
@@ -54,6 +62,9 @@ public class LibraryController : ControllerBase
         return result.IsSuccess ? Created() : BadRequest(result);
     }
 
+    /// <summary>Remove o jogo especificado da biblioteca do usuário especificado.</summary>
+    /// <response code="204">No content.</response>
+    /// <response code="400">Falha retornada pelo serviço.</response>
     [HttpDelete("{gameId}/{userId}")]
     [IsAdmin]
     public IActionResult RemoveGameFromLibrary(Guid gameId, Guid userId)
@@ -63,6 +74,8 @@ public class LibraryController : ControllerBase
         return result.IsSuccess ? NoContent() : BadRequest(result);
     }
 
+    /// <summary>Retorna a biblioteca do usuário especificado.</summary>
+    /// <response code="400">Falha retornada pelo serviço.</response>
     [HttpGet("{id}")]
     [IsAdmin]
     public async Task<IActionResult> GetLibraryByUserId(Guid id, CancellationToken ct)

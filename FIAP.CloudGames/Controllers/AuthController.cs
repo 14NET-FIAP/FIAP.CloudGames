@@ -16,6 +16,8 @@ public class AuthController : ControllerBase
         _authService = authService;
     }
 
+    /// <summary>Inserir os dados de um usuário existente para fazer login.</summary>
+    /// <response code="401">Não autorizado.</response>
     [HttpPost("login")]
     public IActionResult Login([FromBody] LoginDto login)
     {
