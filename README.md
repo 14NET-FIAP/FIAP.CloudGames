@@ -18,6 +18,7 @@ Projeto entregue no **Tech Challenge — Fase 1** da Pós Tech FIAP (.NET).
 - [Como executar](#como-executar)
 - [Autenticação e usuário administrador](#autenticação-e-usuário-administrador)
 - [Endpoints](#endpoints)
+- [Documentação da API (Swagger)](#documentação-da-api-swagger)
 - [Tratamento de erros e logs](#tratamento-de-erros-e-logs)
 - [Testes](#testes)
 - [Atendimento aos requisitos](#atendimento-aos-requisitos)
@@ -86,13 +87,14 @@ Monolito organizado em camadas, conforme pedido para o MVP:
 
 ```
 FIAP.CloudGames.sln
-├── FIAP.CloudGames/                    # API: controllers, middlewares, filtros de autorização, configurações
+├── FIAP.CloudGames/                    # API: controllers, middlewares, filtros de autorização, Swagger, GraphQL, configurações
 ├── FIAP.CloudGames.Application/        # Casos de uso: services, DTOs, mapeamentos
 ├── FIAP.CloudGames.Domain/             # Entidades, value objects, enums, exceções e contratos de repositório
 ├── FIAP.CloudGames.DataBase/           # EF Core: DbContext, configurações, migrations, repositórios (EF + Dapper)
 ├── FIAP.CloudGames.Infra/              # JWT e hash de senha, fábrica de conexão SQL, logger para MongoDB
 ├── FIAP.CloudGames.Domain.Tests/       # Testes unitários do domínio
-└── FIAP.CloudGames.Application.Tests/  # Testes unitários dos services
+├── FIAP.CloudGames.Application.Tests/  # Testes unitários dos services
+└── FIAP.CloudGames.API.Tests/          # Testes do documento OpenAPI (Swagger)
 ```
 
 Fluxo de uma requisição: `Controller → Service (Application) → Entidades/Value Objects (Domain) → Repositório (DataBase) → SQL Server`.
@@ -194,7 +196,7 @@ Usuários criados por `POST /api/Users` recebem o perfil **Usuário**.
    { "email": "admin@fiapcloudgames.com", "password": "Admin@123" }
    ```
 2. Copie o token retornado no campo `value`.
-3. Clique em **Authorize** e informe `Bearer {seu_token}`.
+3. Clique em **Authorize** e cole apenas o token, sem o prefixo `Bearer`.
 
 O perfil vai no token (claim `Actor`) e é verificado pelos filtros `[IsAdmin]` e `[IsSelfOrAdmin]`.
 
@@ -222,6 +224,8 @@ O perfil vai no token (claim `Actor`) e é verificado pelos filtros `[IsAdmin]` 
 | GET | `/api/Library/{userId}` | Admin | Biblioteca de um usuário |
 | POST | `/api/Library/{userId}` | Admin | Adiciona um jogo à biblioteca de um usuário |
 | DELETE | `/api/Library/{gameId}/{userId}` | Admin | Remove um jogo da biblioteca de um usuário |
+| POST | `/graphql` | Autenticado | Consulta o catálogo com filtros, ordenação e escolha de campos |
+| GET | `/graphql/schema.graphql` | Público | Baixa o schema GraphQL |
 
 **Exemplos de corpo de requisição**
 
@@ -245,6 +249,24 @@ Adicionar jogo à biblioteca (`pricePaid` é opcional):
 { "gameId": "<id do jogo>" }
 ```
 
+## Documentação da API (Swagger)
+
+O Swagger cobre todos os endpoints REST e o GraphQL. Cada operação informa o perfil de acesso, as regras de negócio, os exemplos de requisição e todas as respostas possíveis, com um exemplo para cada mensagem de erro.
+
+A maior parte da documentação é derivada do código, para não ficar desatualizada:
+
+| O que é documentado | De onde vem |
+|---|---|
+| Resumos, regras, descrições e exemplos | Comentários XML dos controllers, DTOs e tipos do domínio |
+| Perfil de acesso, cadeado, 401 e 403 | Atributos `[Authorize]`, `[AllowAnonymous]`, `[IsAdmin]` e `[IsSelfOrAdmin]` |
+| Limites dos campos (tamanho mínimo, faixa de valores) | Constantes do domínio, como `Promotion.MaxDiscountPercentage` |
+| Exemplos de erro | Atributo `[ProducesError]`, com as mesmas constantes de mensagem usadas nos services e DTOs |
+| GraphQL | `GraphQlDocumentFilter`, pois o HotChocolate não é visível para o Swashbuckle |
+
+As camadas Application e Domain não dependem do Swashbuckle: têm apenas comentários XML. A configuração fica em `Config/SwaggerConfiguration.cs` e os filtros, na pasta `Swagger/` da API.
+
+**Ao criar um endpoint**, adicione `<summary>`, `<remarks>` com as regras, `<response>` para cada status, `[ProducesResponseType]` para o sucesso e `[ProducesError]` para os erros. O projeto `FIAP.CloudGames.API.Tests` falha se faltar resumo, descrição de campo ou exemplo de erro.
+
 ## Tratamento de erros e logs
 
 - **`ExceptionHandlingMiddleware`**: captura exceções e respostas de erro sem corpo e devolve sempre o mesmo formato JSON, com um `traceId` para rastreio:
@@ -258,10 +280,11 @@ Adicionar jogo à biblioteca (`pricePaid` é opcional):
 
 ## Testes
 
-Os testes unitários usam **xUnit** e **Moq** e estão em dois projetos:
+Os testes usam **xUnit** e **Moq** e estão em três projetos:
 
 - **`FIAP.CloudGames.Domain.Tests`**: regras das entidades (`Game`, `Promotion`, `User`), value objects de e-mail e senha e o padrão `Result`.
 - **`FIAP.CloudGames.Application.Tests`**: services de autenticação, usuários, jogos, promoções e biblioteca, com repositórios simulados, e a validação do administrador inicial.
+- **`FIAP.CloudGames.API.Tests`**: documento OpenAPI, verificando se todos os endpoints estão documentados e se acesso, limites e exemplos refletem o código.
 
 Para executar:
 
@@ -269,7 +292,7 @@ Para executar:
 dotnet test
 ```
 
-Resultado atual: **106 testes aprovados** (56 de domínio e 50 de aplicação).
+Resultado atual: **120 testes aprovados** (56 de domínio, 50 de aplicação e 14 de API).
 
 ## Atendimento aos requisitos
 
@@ -285,9 +308,9 @@ Resultado atual: **106 testes aprovados** (56 de domínio e 50 de aplicação).
 | (Opcional) Dapper | ✅ Listagens de jogos, promoções, usuários e biblioteca |
 | Controllers MVC | ✅ |
 | Middleware de erros e logs estruturados | ✅ |
-| Swagger | ✅ Com suporte a token Bearer |
+| Swagger | ✅ Todos os endpoints REST e o GraphQL, com regras, exemplos de erro e token Bearer |
 | (Opcional) GraphQL | ✅ |
-| Testes unitários das regras de negócio | ✅ 106 testes |
+| Testes unitários das regras de negócio | ✅ 120 testes |
 | TDD/BDD em pelo menos um módulo | ✅ Testes de domínio e services (_indicar o módulo feito com TDD_) |
 | DDD: entidades, value objects e regras no domínio | ✅ |
 | Event Storming (criação de usuários e jogos) | 📄 Ver documentação DDD |

@@ -10,6 +10,8 @@ namespace FIAP.CloudGames.Domain.ValueObjects;
 
 public class EmailValueObject
 {
+    public const string InvalidFormatMessage = "O formato do e-mail é inválido.";
+
     private static readonly Regex Pattern = new(@"^[^@\s]+@[^@\s]+\.[^@\s]+$", RegexOptions.Compiled);
 
     public string Value { get; }
@@ -19,7 +21,7 @@ public class EmailValueObject
     {
         var email = value?.Trim().ToLowerInvariant();
         if (string.IsNullOrWhiteSpace(email) || !Pattern.IsMatch(email))
-            throw new DomainException("O formato do e-mail é inválido.");
+            throw new DomainException(InvalidFormatMessage);
         return new EmailValueObject(email);
     }
 }

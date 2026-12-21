@@ -9,6 +9,7 @@ builder.Services.AddDependencyInjection();
 builder.Services.AddAppConnections(builder.Configuration);
 builder.Services.AddAuthenticationJwt(builder.Configuration);
 builder.Services.AddControllerConfig(builder.Configuration);
+builder.Services.AddSwaggerConfig();
 builder.Services.AddMongoDbLogging(builder.Configuration);
 builder.Services.AddGraphQlConfigs();
 
@@ -20,8 +21,7 @@ app.UseApiMiddlewares();
 
 if (app.Environment.IsDevelopment())
 {
-    app.UseSwagger();
-    app.UseSwaggerUI();
+    app.UseSwaggerConfig();
 }
 
 app.UseHttpsRedirection();

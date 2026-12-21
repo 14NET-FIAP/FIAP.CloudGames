@@ -19,9 +19,9 @@ namespace FIAP.CloudGames.Application.Services;
 
 public class UsersService : IUsersService
 {
-    private const string UserAlreadyExistsMessage = "Usuário já cadastrado no sistema";
-    private const string EmailInUseMessage = "O e-mail informado já está em uso por outro usuário.";
-    private const string UserNotFoundMessage = "Usuário não encontrado.";
+    public const string UserAlreadyExistsMessage = "Usuário já cadastrado no sistema";
+    public const string EmailInUseMessage = "O e-mail informado já está em uso por outro usuário.";
+    public const string UserNotFoundMessage = "Usuário não encontrado.";
 
     private readonly IUserRepository _usersRepository;
     private readonly ILogger<UsersService> _logger;

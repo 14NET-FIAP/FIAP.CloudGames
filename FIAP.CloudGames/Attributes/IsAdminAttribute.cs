@@ -9,7 +9,7 @@ namespace FIAP.CloudGames.API.Attributes;
 
 public class IsAdminAttribute : ActionFilterAttribute
 {
-    private const string AdminOnlyMessage = "Apenas Administradores podem executar essa função";
+    public const string AdminOnlyMessage = "Apenas Administradores podem executar essa função";
 
     public override void OnActionExecuting(ActionExecutingContext context)
     {

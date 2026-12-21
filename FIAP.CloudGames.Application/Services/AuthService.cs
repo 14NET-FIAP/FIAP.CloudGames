@@ -15,6 +15,8 @@ namespace FIAP.CloudGames.Application.Services;
 
 public class AuthService : IAuthService
 {
+    public const string InvalidCredentialsMessage = "Usuário ou senha incorretos";
+
     private readonly IUserRepository _usersRepository;
     private readonly IConfiguration _configuration;
     public AuthService(IUserRepository usersRepository, IConfiguration configuration)
@@ -33,6 +35,6 @@ public class AuthService : IAuthService
             return Result<string>.Success(SecurityHelper.GenerateJwtToken(newUser, _configuration));
         }
 
-        return Result<string>.Failure("Usuário ou senha incorretos");
+        return Result<string>.Failure(InvalidCredentialsMessage);
     }
 }

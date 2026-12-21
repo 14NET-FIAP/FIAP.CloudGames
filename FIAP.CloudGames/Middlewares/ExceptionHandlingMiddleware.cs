@@ -9,13 +9,13 @@ namespace FIAP.CloudGames.API.Middlewares;
 public class ExceptionHandlingMiddleware
 {
     private const int StatusCodeClientClosedRequest = 499;
-    private const string UnexpectedErrorMessage = "Ocorreu um erro inesperado. Informe o TraceId ao suporte.";
+    public const string UnexpectedErrorMessage = "Ocorreu um erro inesperado. Informe o TraceId ao suporte.";
     private const string BadRequestMessage = "Requisição inválida.";
-    private const string UnauthorizedMessage = "Autenticação necessária. Informe um token válido.";
+    public const string UnauthorizedMessage = "Autenticação necessária. Informe um token válido.";
     private const string ForbiddenMessage = "Você não tem permissão para acessar este recurso.";
     private const string NotFoundMessage = "Recurso não encontrado.";
     private const string MethodNotAllowedMessage = "Método HTTP não permitido para este recurso.";
-    private const string UnsupportedMediaTypeMessage = "Tipo de conteúdo não suportado.";
+    public const string UnsupportedMediaTypeMessage = "Tipo de conteúdo não suportado.";
     private const string DefaultClientErrorMessage = "Não foi possível processar a requisição.";
 
     private readonly RequestDelegate _next;

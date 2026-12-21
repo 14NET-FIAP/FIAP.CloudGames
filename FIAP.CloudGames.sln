@@ -27,6 +27,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FIAP.CloudGames.Domain.Test
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FIAP.CloudGames.Application.Tests", "FIAP.CloudGames.Application.Tests\FIAP.CloudGames.Application.Tests.csproj", "{12C9C3BB-3EDA-4682-85E8-89DBADAF5762}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FIAP.CloudGames.API.Tests", "FIAP.CloudGames.API.Tests\FIAP.CloudGames.API.Tests.csproj", "{802FFB26-3DE8-40FF-B851-205788035668}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -61,6 +63,10 @@ Global
 		{12C9C3BB-3EDA-4682-85E8-89DBADAF5762}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{12C9C3BB-3EDA-4682-85E8-89DBADAF5762}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{12C9C3BB-3EDA-4682-85E8-89DBADAF5762}.Release|Any CPU.Build.0 = Release|Any CPU
+		{802FFB26-3DE8-40FF-B851-205788035668}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{802FFB26-3DE8-40FF-B851-205788035668}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{802FFB26-3DE8-40FF-B851-205788035668}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{802FFB26-3DE8-40FF-B851-205788035668}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -73,6 +79,7 @@ Global
 		{6403755B-9262-4398-B423-9393B4357860} = {02EA681E-C7D8-13C7-8484-4AC65E1B71E8}
 		{C14C61CB-8C22-4483-8BEF-54A7EB477C68} = {CF6DFD5B-244D-40CD-8B79-9BBDAE599002}
 		{12C9C3BB-3EDA-4682-85E8-89DBADAF5762} = {CF6DFD5B-244D-40CD-8B79-9BBDAE599002}
+		{802FFB26-3DE8-40FF-B851-205788035668} = {CF6DFD5B-244D-40CD-8B79-9BBDAE599002}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {4B53C91A-3DEE-4C58-AAAB-BBCEB92D7EC2}
