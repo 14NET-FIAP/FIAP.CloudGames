@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 
 namespace FIAP.CloudGames.Domain.Enums;
 
+/// <summary>Perfil de acesso do usuário.</summary>
 public enum TypeUserEnum
 {
     Admin = 1,

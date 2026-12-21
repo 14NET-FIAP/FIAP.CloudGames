@@ -12,8 +12,8 @@ namespace FIAP.CloudGames.Application.Services;
 
 public class PromotionService : IPromotionService
 {
-    private const string PromotionNotFoundMessage = "Promoção não encontrada.";
-    private const string GameNotFoundMessage = "Jogo não encontrado.";
+    public const string PromotionNotFoundMessage = "Promoção não encontrada.";
+    public const string GameNotFoundMessage = "Jogo não encontrado.";
 
     private readonly IPromotionRepository _promotionRepository;
     private readonly IGameRepository _gameRepository;

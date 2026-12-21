@@ -13,10 +13,10 @@ public class LibraryService : ILibraryService
 {
     private const decimal NoDiscount = 0m;
 
-    private const string UserNotFoundMessage = "Usuário não encontrado.";
-    private const string GameUnavailableMessage = "Jogo não encontrado ou indisponível.";
-    private const string GameAlreadyInLibraryMessage = "O jogo já está na biblioteca do usuário.";
-    private const string GameNotInLibraryMessage = "O jogo não está na biblioteca do usuário.";
+    public const string UserNotFoundMessage = "Usuário não encontrado.";
+    public const string GameUnavailableMessage = "Jogo não encontrado ou indisponível.";
+    public const string GameAlreadyInLibraryMessage = "O jogo já está na biblioteca do usuário.";
+    public const string GameNotInLibraryMessage = "O jogo não está na biblioteca do usuário.";
 
     private readonly ILibraryRepository _libraryRepository;
     private readonly IUserRepository _userRepository;

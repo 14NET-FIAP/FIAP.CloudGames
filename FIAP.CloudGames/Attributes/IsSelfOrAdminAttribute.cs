@@ -9,7 +9,7 @@ namespace FIAP.CloudGames.API.Attributes;
 public class IsSelfOrAdminAttribute : ActionFilterAttribute
 {
     private const string UserIdRouteKey = "id";
-    private const string SelfOrAdminOnlyMessage = "Apenas o próprio usuário ou Administradores podem executar essa função";
+    public const string SelfOrAdminOnlyMessage = "Apenas o próprio usuário ou Administradores podem executar essa função";
 
     public override void OnActionExecuting(ActionExecutingContext context)
     {

@@ -1,9 +1,17 @@
 ﻿namespace FIAP.CloudGames.Domain.Services;
 
+/// <summary>Resultado de uma operação que retorna um valor.</summary>
 public class Result<T>
 {
+    /// <summary>Valor retornado pela operação.</summary>
     public T Value { get; set; }
+
+    /// <summary>Indica se a operação foi concluída com sucesso.</summary>
+    /// <example>true</example>
     public bool IsSuccess { get; set; }
+
+    /// <summary>Motivo da falha; vazio quando a operação é concluída com sucesso.</summary>
+    /// <example></example>
     public string? Message { get; set; }
 
     public Result()
@@ -58,9 +66,14 @@ public class ResultList<T>
     { IsSuccess = false, Message = errorMessage, Value = new List<T>() };
 }
 
+/// <summary>Resultado de uma operação sem valor de retorno.</summary>
 public class Result
 {
+    /// <summary>Indica se a operação foi concluída com sucesso.</summary>
+    /// <example>false</example>
     public bool IsSuccess { get; set; }
+
+    /// <summary>Motivo da falha. Quando há mais de um erro de validação, as mensagens vêm separadas por "; ".</summary>
     public string? Message { get; set; }
 
     public Result()
