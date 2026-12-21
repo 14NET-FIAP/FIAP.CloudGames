@@ -1,3 +1,6 @@
+using FIAP.CloudGames.Application.DTOs.Library;
+using FIAP.CloudGames.Application.DTOs.Promotion;
+using FIAP.CloudGames.Application.DTOs.User;
 using FIAP.CloudGames.Domain.ReadModels;
 using System.ComponentModel.DataAnnotations;
 
@@ -17,11 +20,22 @@ public record GraphQlRequest(
 /// <summary>Resposta GraphQL. Em caso de falha, `errors` é preenchido e `data` vem nulo ou ausente.</summary>
 /// <param name="Data">Dados retornados, apenas com os campos pedidos na consulta.</param>
 /// <param name="Errors">Erros ocorridos; ausente quando a consulta é concluída com sucesso.</param>
-public record GraphQlGamesResponse(GraphQlGamesData? Data, IReadOnlyList<GraphQlError>? Errors);
+public record GraphQlResponse(GraphQlData? Data, IReadOnlyList<GraphQlError>? Errors);
 
-/// <summary>Resultado da consulta `games`.</summary>
+/// <summary>Resultado das consultas; traz apenas as que foram pedidas.</summary>
 /// <param name="Games">Jogos ativos que atendem ao filtro.</param>
-public record GraphQlGamesData(IReadOnlyList<GameCatalogRow> Games);
+/// <param name="Promotions">Promoções, ativas ou não, que atendem ao filtro.</param>
+/// <param name="Users">Usuários ativos que atendem ao filtro.</param>
+/// <param name="User">Usuário consultado.</param>
+/// <param name="Library">Jogos da biblioteca do usuário autenticado.</param>
+/// <param name="UserLibrary">Jogos da biblioteca do usuário informado.</param>
+public record GraphQlData(
+    IReadOnlyList<GameCatalogRow>? Games,
+    IReadOnlyList<PromotionListDto>? Promotions,
+    IReadOnlyList<UserDto>? Users,
+    UserDto? User,
+    IReadOnlyList<LibraryListGamesDto>? Library,
+    IReadOnlyList<LibraryListGamesDto>? UserLibrary);
 
 /// <summary>Erro devolvido pelo GraphQL.</summary>
 /// <param name="Message">Motivo da falha.</param>

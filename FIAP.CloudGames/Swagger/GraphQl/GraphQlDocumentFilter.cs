@@ -25,11 +25,21 @@ public class GraphQlDocumentFilter : IDocumentFilter
             "{ games(where: { and: [ { title: { contains: \"Quest\" } }, { finalPrice: { lte: 100 } } ] }) { title finalPrice } }",
         ["Ordenação: menor preço primeiro"] =
             "{ games(order: [ { finalPrice: ASC }, { title: ASC } ]) { title finalPrice } }",
+        ["Promoções ativas (Administrador)"] =
+            "{ promotions(where: { isActive: { eq: true } }) { id gameId discountPercentage startDate endDate } }",
+        ["Usuários por nome (Administrador)"] =
+            "{ users(order: [ { name: ASC } ]) { id name email typeUser createdAt } }",
+        ["Um usuário (próprio usuário ou Administrador)"] =
+            "{ user(id: \"9b2d4c1a-5f3e-4a7b-8c6d-1e2f3a4b5c6d\") { id name email } }",
+        ["Própria biblioteca"] =
+            "{ library(order: [ { acquisitionDate: DESC } ]) { gameId title pricePaid acquisitionDate } }",
+        ["Biblioteca de um usuário (Administrador)"] =
+            "{ userLibrary(userId: \"9b2d4c1a-5f3e-4a7b-8c6d-1e2f3a4b5c6d\") { gameId title pricePaid acquisitionDate } }",
     };
 
     public void Apply(OpenApiDocument document, DocumentFilterContext context)
     {
-        document.Tags.Add(new OpenApiTag { Name = TagName, Description = "Consulta flexível ao catálogo de jogos." });
+        document.Tags.Add(new OpenApiTag { Name = TagName, Description = "Consulta flexível a jogos, promoções, usuários e bibliotecas." });
 
         document.Paths.Add(EndpointPath, new OpenApiPathItem
         {
@@ -44,16 +54,25 @@ public class GraphQlDocumentFilter : IDocumentFilter
     private static OpenApiOperation CreateQueryOperation(DocumentFilterContext context) => new()
     {
         Tags = [CreateTagReference()],
-        Summary = "Consulta o catálogo de jogos com GraphQL",
+        Summary = "Consulta jogos, promoções, usuários e bibliotecas com GraphQL",
         Description = """
-            **Acesso:** Usuário autenticado
+            **Acesso:** Usuário autenticado; algumas consultas exigem outro perfil, conforme a tabela
 
-            A consulta `games` retorna os jogos ativos com o maior desconto vigente já aplicado. O cliente escolhe os campos e pode combinar:
+            | Consulta | Acesso | Retorno |
+            |---|---|---|
+            | `games` | Usuário autenticado | Jogos ativos, com o maior desconto vigente já aplicado |
+            | `promotions` | Administrador | Promoções ativas e desativadas |
+            | `users` | Administrador | Usuários ativos |
+            | `user(id)` | Próprio usuário ou Administrador | Um usuário ativo |
+            | `library` | Usuário autenticado | Biblioteca do usuário do token |
+            | `userLibrary(userId)` | Administrador | Biblioteca do usuário informado |
+
+            O cliente escolhe os campos e, nas consultas que retornam listas, pode combinar:
 
             - **`where`**: filtra por qualquer campo e agrupa condições com `and` e `or`. Operadores: `eq`, `neq` e `in`; para textos, `contains`, `startsWith` e `endsWith`; para números e datas, `gt`, `gte`, `lt` e `lte`.
             - **`order`**: ordena por qualquer campo, com `ASC` ou `DESC`.
 
-            **Atenção:** falhas de autenticação e de execução também respondem **200**, com o motivo em `errors`. Consultas inválidas respondem 200 com `Accept: application/json` e 400 nos demais casos.
+            **Atenção:** falhas de autenticação, de permissão e de execução também respondem **200**, com o motivo em `errors`. Consultas inválidas respondem 200 com `Accept: application/json` e 400 nos demais casos.
 
             A consulta também pode ser enviada por GET, no parâmetro `query`. Para explorar o schema de forma interativa, abra [/graphql](/graphql) no navegador.
             """,
@@ -81,7 +100,7 @@ public class GraphQlDocumentFilter : IDocumentFilter
                 {
                     [MediaTypeNames.Application.Json] = new OpenApiMediaType
                     {
-                        Schema = context.SchemaGenerator.GenerateSchema(typeof(GraphQlGamesResponse), context.SchemaRepository),
+                        Schema = context.SchemaGenerator.GenerateSchema(typeof(GraphQlResponse), context.SchemaRepository),
                         Examples = CreateResponseExamples()
                     }
                 }
@@ -93,7 +112,7 @@ public class GraphQlDocumentFilter : IDocumentFilter
                 {
                     [GraphQlResponseMediaType] = new OpenApiMediaType
                     {
-                        Schema = context.SchemaGenerator.GenerateSchema(typeof(GraphQlGamesResponse), context.SchemaRepository),
+                        Schema = context.SchemaGenerator.GenerateSchema(typeof(GraphQlResponse), context.SchemaRepository),
                         Example = OpenApiAnyFactory.CreateFromJson(JsonSerializer.Serialize(new
                         {
                             errors = new[]
@@ -144,6 +163,19 @@ public class GraphQlDocumentFilter : IDocumentFilter
                     message = "The current user is not authorized to access this resource.",
                     path = new[] { "games" },
                     extensions = new { code = "AUTH_NOT_AUTHENTICATED" }
+                }
+            },
+            data = (object?)null
+        }),
+        ["semPermissao"] = CreateExample("Erro: perfil sem permissão", new
+        {
+            errors = new[]
+            {
+                new
+                {
+                    message = "The current user is not authorized to access this resource.",
+                    path = new[] { "promotions" },
+                    extensions = new { code = "AUTH_NOT_AUTHORIZED" }
                 }
             },
             data = (object?)null

@@ -224,8 +224,19 @@ O perfil vai no token (claim `Actor`) e é verificado pelos filtros `[IsAdmin]` 
 | GET | `/api/Library/{userId}` | Admin | Biblioteca de um usuário |
 | POST | `/api/Library/{userId}` | Admin | Adiciona um jogo à biblioteca de um usuário |
 | DELETE | `/api/Library/{gameId}/{userId}` | Admin | Remove um jogo da biblioteca de um usuário |
-| POST | `/graphql` | Autenticado | Consulta o catálogo com filtros, ordenação e escolha de campos |
+| POST | `/graphql` | Conforme a consulta | Consulta jogos, promoções, usuários e bibliotecas com filtros, ordenação e escolha de campos |
 | GET | `/graphql/schema.graphql` | Público | Baixa o schema GraphQL |
+
+**Consultas GraphQL**
+
+| Consulta | Acesso | Descrição |
+|---|---|---|
+| `games` | Autenticado | Jogos ativos com o preço final |
+| `promotions` | Admin | Promoções ativas e desativadas |
+| `users` | Admin | Usuários ativos |
+| `user(id)` | Próprio usuário ou Admin | Consulta um usuário |
+| `library` | Autenticado | Biblioteca do usuário logado |
+| `userLibrary(userId)` | Admin | Biblioteca de um usuário |
 
 **Exemplos de corpo de requisição**
 
